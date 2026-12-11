@@ -1,1 +1,48 @@
+name: Build iOS (legacy Flutter)
+on:
+  workflow_dispatch:
+    inputs:
+      flutter_version:
+        description: 'Flutter SDK version'
+        required: true
+        default: '3.44.7'
 
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show Xcode
+        run: xcodebuild -version
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ inputs.flutter_version }}
+          channel: stable
+          cache: true
+      - name: Flutter version
+        run: flutter --version
+      - name: Pub get
+        run: |
+          git config --global core.longpaths true
+          flutter pub get
+      - name: Resolve Swift packages
+        run: xcodebuild -resolvePackageDependencies -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release
+      - name: Pod update
+        run: |
+          flutter precache --ios
+          cd ios
+          pod update
+          cd ..
+      - name: Build ipa
+        run: |
+          flutter build ios -t lib/src/main.dart --release --no-codesign
+          sh thin-payload.sh build/ios/iphoneos/*.app
+          cd build
+          mkdir -p Payload
+          mv ios/iphoneos/*.app Payload
+          zip -9 JHenTai_legacy.ipa -r Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JHenTai-ipa
+          path: build/JHenTai_legacy.ipa
+          if-no-files-found: error
