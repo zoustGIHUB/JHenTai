@@ -21,8 +21,6 @@ jobs:
           sed -i '' "s/platform :ios, '15.0'/platform :ios, '13.0'/" ios/Podfile
           sed -i '' "s/< 15.0/< 13.0/" ios/Podfile
           sed -i '' "s/= '15.0'/= '13.0'/" ios/Podfile
-          sed -i '' 's/^  path: 1.9.1/  path: 1.9.0/' pubspec.yaml
-          rm -f pubspec.lock
           grep -n "path: 1.9" pubspec.yaml || true
       - uses: subosito/flutter-action@v2
         with:
