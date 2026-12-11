@@ -2,6 +2,12 @@ name: Build AVFAudio shim
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build_avfaudio_shim.yml'
+
+permissions:
+  contents: write
 
 jobs:
   shim:
@@ -19,22 +25,23 @@ jobs:
             -Wl,-reexport_library,$SDK/usr/lib/swift/libswiftAVFoundation.tbd \
             -install_name @rpath/AVFAudio.framework/AVFAudio
           xcrun codesign -f -s - out/AVFAudio.framework/AVFAudio
-          cat > out/AVFAudio.framework/Info.plist <<'PLIST'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-            <key>CFBundleExecutable</key><string>AVFAudio</string>
-            <key>CFBundleIdentifier</key><string>com.apple.AVFAudio</string>
-            <key>CFBundleName</key><string>AVFAudio</string>
-            <key>CFBundlePackageType</key><string>FMWK</string>
-            <key>CFBundleShortVersionString</key><string>1.0</string>
-            <key>CFBundleVersion</key><string>1</string>
-            <key>MinimumOSVersion</key><string>12.0</string>
-          </dict></plist>
-          PLIST
+          printf '%s\n' \
+            '<?xml version="1.0" encoding="UTF-8"?>' \
+            '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
+            '<plist version="1.0"><dict>' \
+            '<key>CFBundleExecutable</key><string>AVFAudio</string>' \
+            '<key>CFBundleIdentifier</key><string>com.apple.AVFAudio</string>' \
+            '<key>CFBundleName</key><string>AVFAudio</string>' \
+            '<key>CFBundlePackageType</key><string>FMWK</string>' \
+            '<key>CFBundleShortVersionString</key><string>1.0</string>' \
+            '<key>CFBundleVersion</key><string>1</string>' \
+            '<key>MinimumOSVersion</key><string>12.0</string>' \
+            '</dict></plist>' > out/AVFAudio.framework/Info.plist
           cd out && zip -qry ../AVFAudio-shim.zip AVFAudio.framework && cd ..
           ls -l AVFAudio-shim.zip out/AVFAudio.framework/AVFAudio
-      - uses: actions/upload-artifact@v4
-        with:
-          name: AVFAudio-shim
-          path: AVFAudio-shim.zip
+      - name: Publish release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete shim-v1 --yes --cleanup-tag || true
+          gh release create shim-v1 AVFAudio-shim.zip --title "AVFAudio shim" --notes "iOS14 compatibility shim"
