@@ -43,5 +43,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete shim-v1 --yes --cleanup-tag || true
-          gh release create shim-v1 AVFAudio-shim.zip --title "AVFAudio shim" --notes "iOS14 compatibility shim"
+          gh release view shim-v1 >/dev/null 2>&1 || gh release create shim-v1 --title "AVFAudio shim" --notes "iOS14 compatibility shim"
+          gh release upload shim-v1 AVFAudio-shim.zip --clobber
