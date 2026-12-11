@@ -1,0 +1,40 @@
+name: Build AVFAudio shim
+
+on:
+  workflow_dispatch:
+
+jobs:
+  shim:
+    runs-on: macos-latest
+    steps:
+      - name: Build shim dylib
+        run: |
+          set -e
+          mkdir -p out/AVFAudio.framework
+          echo '/* empty */' > empty.c
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          xcrun --sdk iphoneos clang -arch arm64 -mios-version-min=12.0 \
+            -dynamiclib -o out/AVFAudio.framework/AVFAudio empty.c \
+            -Wl,-reexport_framework,AVFoundation \
+            -Wl,-reexport_library,$SDK/usr/lib/swift/libswiftAVFoundation.tbd \
+            -install_name @rpath/AVFAudio.framework/AVFAudio
+          xcrun codesign -f -s - out/AVFAudio.framework/AVFAudio
+          cat > out/AVFAudio.framework/Info.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleExecutable</key><string>AVFAudio</string>
+            <key>CFBundleIdentifier</key><string>com.apple.AVFAudio</string>
+            <key>CFBundleName</key><string>AVFAudio</string>
+            <key>CFBundlePackageType</key><string>FMWK</string>
+            <key>CFBundleShortVersionString</key><string>1.0</string>
+            <key>CFBundleVersion</key><string>1</string>
+            <key>MinimumOSVersion</key><string>12.0</string>
+          </dict></plist>
+          PLIST
+          cd out && zip -qry ../AVFAudio-shim.zip AVFAudio.framework && cd ..
+          ls -l AVFAudio-shim.zip out/AVFAudio.framework/AVFAudio
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AVFAudio-shim
+          path: AVFAudio-shim.zip
